@@ -18,7 +18,7 @@ except:
 class BaseExceptionGroup(BaseException):
     def split(self, typ):
         a, b = [], []
-        if isinstance(typ, (BaseException, tuple)):
+        if isinstance(typ, (type, tuple)):
             for err in self.args[1]:
                 (a if isinstance(err, typ) else b).append(err)
         else:
