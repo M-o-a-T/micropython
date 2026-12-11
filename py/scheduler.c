@@ -42,6 +42,7 @@ void MICROPY_WRAP_MP_SCHED_EXCEPTION(mp_sched_exception)(mp_obj_t exc) {
         MP_STATE_VM(sched_state) = MP_SCHED_PENDING;
     }
     #endif
+    MP_THREAD_MAIN_NOTIFY();
 }
 
 #if MICROPY_KBD_EXCEPTION
@@ -55,6 +56,7 @@ void MICROPY_WRAP_MP_SCHED_KEYBOARD_INTERRUPT(mp_sched_keyboard_interrupt)(void)
 #if MICROPY_ENABLE_VM_ABORT
 void MICROPY_WRAP_MP_SCHED_VM_ABORT(mp_sched_vm_abort)(void) {
     MP_STATE_VM(vm_abort) = true;
+    MP_THREAD_MAIN_NOTIFY();
 }
 #endif
 
@@ -177,6 +179,9 @@ bool MICROPY_WRAP_MP_SCHED_SCHEDULE(mp_sched_schedule)(mp_obj_t function, mp_obj
         ret = false;
     }
     MICROPY_END_ATOMIC_SECTION(atomic_state);
+    if (ret) {
+        MP_THREAD_MAIN_NOTIFY();
+    }
     return ret;
 }
 
@@ -203,6 +208,9 @@ bool mp_sched_schedule_node(mp_sched_node_t *node, mp_sched_callback_t callback)
         ret = false;
     }
     MICROPY_END_ATOMIC_SECTION(atomic_state);
+    if (ret) {
+        MP_THREAD_MAIN_NOTIFY();
+    }
     return ret;
 }
 #endif
@@ -244,9 +252,10 @@ void mp_handle_pending(mp_handle_pending_behaviour_t behavior) {
     // Handle any pending callbacks.
     #if MICROPY_ENABLE_SCHEDULER
     bool run_scheduler = (MP_STATE_VM(sched_state) == MP_SCHED_PENDING);
-    #if MICROPY_PY_THREAD && !MICROPY_PY_THREAD_GIL
-    // Avoid races by running the scheduler on the main thread, only.
-    // (Not needed if GIL enabled, as GIL ensures thread safety here.)
+    #if MICROPY_PY_THREAD
+    // Run the scheduler on the main thread, only. Without a GIL this avoids
+    // races. With a GIL, a callback could otherwise run on any thread,
+    // which might not have enough stack for it.
     run_scheduler = run_scheduler && mp_thread_is_main_thread();
     #endif
     if (run_scheduler) {

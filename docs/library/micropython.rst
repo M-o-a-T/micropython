@@ -236,13 +236,11 @@ Functions
    the heap may be locked) and scheduling a function to call later will lift
    those restrictions.
 
-   On multi-threaded ports, the scheduled function's behaviour depends on
-   whether the Global Interpreter Lock (GIL) is enabled for the specific port:
-
-   - If GIL is enabled, the function can preempt any thread and run in its
-     context.
-   - If GIL is disabled, the function will only preempt the main thread and run
-     in its context.
+   On multi-threaded ports, the function will only preempt the main thread and
+   run in its context. It is delayed while the main thread waits without
+   processing events. On some ports (currently esp32 and unix) the main
+   thread runs scheduled functions while it waits for a ``_thread`` lock, so a
+   scheduled function may release a lock the main thread waits for.
 
    Note: If `schedule()` is called from a preempting IRQ, when memory
    allocation is not allowed and the callback to be passed to `schedule()` is

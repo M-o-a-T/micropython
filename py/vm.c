@@ -1382,8 +1382,9 @@ pending_exception_check:
                     gil_divisor = MICROPY_PY_THREAD_GIL_VM_DIVISOR;
                     #endif
                     #if MICROPY_ENABLE_SCHEDULER
-                    // can only switch threads if the scheduler is unlocked
-                    if (MP_STATE_VM(sched_state) == MP_SCHED_IDLE)
+                    // can only switch threads if the scheduler is unlocked;
+                    // a pending callback must be able to reach the main thread
+                    if (MP_STATE_VM(sched_state) >= MP_SCHED_PENDING)
                     #endif
                     {
                     MP_THREAD_GIL_EXIT();

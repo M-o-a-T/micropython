@@ -36,6 +36,8 @@
 #if MICROPY_PY_THREAD
 
 #include <fcntl.h>
+#include <unistd.h>
+#include <poll.h>
 #include <signal.h>
 #include <sched.h>
 #include <semaphore.h>
@@ -126,8 +128,36 @@ static void mp_thread_terminate(int signo, siginfo_t *info, void *context) {
 }
 #endif
 
+// Self-pipe used to wake the main thread; writing to it is async-signal-safe.
+static int main_wake_pipe[2] = {-1, -1};
+
+void mp_thread_main_wait(void) {
+    struct pollfd pfd = { .fd = main_wake_pipe[0], .events = POLLIN };
+    // Without a pipe, fall back to polling.
+    poll(&pfd, 1, main_wake_pipe[0] < 0 ? 1 : -1);
+    char buf[16];
+    while (main_wake_pipe[0] >= 0 && read(main_wake_pipe[0], buf, sizeof(buf)) > 0) {
+    }
+}
+
+void mp_thread_main_wake(void) {
+    int errno_saved = errno;
+    char c = 0;
+    (void)!write(main_wake_pipe[1], &c, 1);
+    errno = errno_saved;
+}
+
 void mp_thread_init(void) {
     pthread_key_create(&tls_key, NULL);
+
+    if (pipe(main_wake_pipe) == 0) {
+        for (int i = 0; i < 2; ++i) {
+            fcntl(main_wake_pipe[i], F_SETFL, O_NONBLOCK);
+            fcntl(main_wake_pipe[i], F_SETFD, FD_CLOEXEC);
+        }
+    } else {
+        main_wake_pipe[0] = main_wake_pipe[1] = -1;
+    }
     pthread_setspecific(tls_key, &mp_state_ctx.thread);
 
     // Needs to be a recursive mutex to emulate the behavior of
@@ -183,6 +213,11 @@ void mp_thread_deinit(void) {
     #endif
     assert(thread->id == pthread_self());
     free(thread);
+    if (main_wake_pipe[0] >= 0) {
+        close(main_wake_pipe[0]);
+        close(main_wake_pipe[1]);
+        main_wake_pipe[0] = main_wake_pipe[1] = -1;
+    }
 }
 
 // This function scans all pointers that are external to the current thread.

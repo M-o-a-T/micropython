@@ -277,6 +277,11 @@ typedef struct _mp_state_vm_t {
     mp_thread_mutex_t gil_mutex;
     #endif
 
+    #if MICROPY_PY_THREAD_MAIN_WAKE
+    // Set while the main thread waits for a lock.
+    volatile bool main_thread_waiting;
+    #endif
+
     #if MICROPY_OPT_MAP_LOOKUP_CACHE
     // See mp_map_lookup.
     uint8_t map_lookup_cache[MICROPY_OPT_MAP_LOOKUP_CACHE_SIZE];

@@ -1964,6 +1964,12 @@ typedef time_t mp_timestamp_t;
 #define MICROPY_PY_THREAD_GIL_VM_DIVISOR (32)
 #endif
 
+// Whether the main thread handles pending events while it waits for a lock.
+// The port must provide mp_thread_main_wait() and mp_thread_main_wake().
+#ifndef MICROPY_PY_THREAD_MAIN_WAKE
+#define MICROPY_PY_THREAD_MAIN_WAKE (0)
+#endif
+
 // Is a recursive mutex type in use?
 #ifndef MICROPY_PY_THREAD_RECURSIVE_MUTEX
 #define MICROPY_PY_THREAD_RECURSIVE_MUTEX (MICROPY_PY_THREAD && !MICROPY_PY_THREAD_GIL)
