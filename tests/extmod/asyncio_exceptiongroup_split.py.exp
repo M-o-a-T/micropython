@@ -1,0 +1,6 @@
+['ValueError'] ['KeyError', 'CancelledError']
+['CancelledError'] ['ValueError', 'KeyError']
+['ValueError', 'KeyError'] ['CancelledError']
+None ['ValueError', 'KeyError', 'CancelledError']
+['KeyError'] ['ValueError', 'CancelledError']
+ExceptionGroup ['KeyError'] ['ValueError']

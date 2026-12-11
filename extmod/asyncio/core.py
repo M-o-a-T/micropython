@@ -15,6 +15,39 @@ except:
 # Exceptions
 
 
+class BaseExceptionGroup(BaseException):
+    def split(self, typ):
+        a, b = [], []
+        if isinstance(typ, (type, tuple)):
+            for err in self.args[1]:
+                (a if isinstance(err, typ) else b).append(err)
+        else:
+            for err in self.args[1]:
+                (a if typ(err) else b).append(err)
+        if a:
+            a = type(self)(self.args[0], a)
+        else:
+            a = None
+        if b:
+            b = type(self)(self.args[0], b)
+        else:
+            b = None
+        return a, b
+
+    @property
+    def exceptions(self):
+        return self.args[1]
+
+
+class ExceptionGroup(Exception):  # TODO cannot also inherit from BaseExceptionGroup
+    @property
+    def exceptions(self):
+        return self.args[1]
+
+
+ExceptionGroup.split = BaseExceptionGroup.split
+
+
 class CancelledError(BaseException):
     pass
 
@@ -294,7 +327,8 @@ class Loop:
 
     def default_exception_handler(loop, context, /):
         print(context["message"], file=sys.stderr)
-        print("future:", context["future"], "coro=", context["future"].coro, file=sys.stderr)
+        if "future" in context:
+            print("future:", context["future"], "coro=", context["future"].coro, file=sys.stderr)
         sys.print_exception(context["exception"], sys.stderr)
 
     def call_exception_handler(context, /):
