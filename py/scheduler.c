@@ -244,9 +244,10 @@ void mp_handle_pending(mp_handle_pending_behaviour_t behavior) {
     // Handle any pending callbacks.
     #if MICROPY_ENABLE_SCHEDULER
     bool run_scheduler = (MP_STATE_VM(sched_state) == MP_SCHED_PENDING);
-    #if MICROPY_PY_THREAD && !MICROPY_PY_THREAD_GIL
-    // Avoid races by running the scheduler on the main thread, only.
-    // (Not needed if GIL enabled, as GIL ensures thread safety here.)
+    #if MICROPY_PY_THREAD
+    // Run the scheduler on the main thread, only. Without a GIL this avoids
+    // races. With a GIL, a callback could otherwise run on any thread,
+    // which might not have enough stack for it.
     run_scheduler = run_scheduler && mp_thread_is_main_thread();
     #endif
     if (run_scheduler) {
