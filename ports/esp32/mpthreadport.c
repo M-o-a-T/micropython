@@ -227,4 +227,21 @@ void mp_thread_deinit(void) {
     vTaskDelay(1);
 }
 
+// Wait for a mp_thread_main_wake() notification.
+void mp_thread_main_wait(void) {
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+}
+
+void IRAM_ATTR mp_thread_main_wake(void) {
+    if (xPortInIsrContext()) {
+        BaseType_t woken = pdFALSE;
+        vTaskNotifyGiveFromISR(mp_main_task_handle, &woken);
+        if (woken == pdTRUE) {
+            portYIELD_FROM_ISR();
+        }
+    } else {
+        xTaskNotifyGive(mp_main_task_handle);
+    }
+}
+
 #endif // MICROPY_PY_THREAD

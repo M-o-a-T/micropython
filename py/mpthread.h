@@ -54,6 +54,15 @@ int mp_thread_recursive_mutex_lock(mp_thread_recursive_mutex_t *mutex, int wait)
 void mp_thread_recursive_mutex_unlock(mp_thread_recursive_mutex_t *mutex);
 #endif
 
+#if MICROPY_PY_THREAD_MAIN_WAKE
+// Block the main thread until mp_thread_main_wake() is called. A wakeup that
+// happens before this function is called must not be lost. Spurious wakeups
+// are allowed.
+void mp_thread_main_wait(void);
+// Wake the main thread. May be called from any thread, IRQ or signal handler.
+void mp_thread_main_wake(void);
+#endif
+
 #endif // MICROPY_PY_THREAD
 
 #if MICROPY_PY_THREAD && MICROPY_PY_THREAD_GIL
@@ -63,6 +72,19 @@ void mp_thread_recursive_mutex_unlock(mp_thread_recursive_mutex_t *mutex);
 #else
 #define MP_THREAD_GIL_ENTER()
 #define MP_THREAD_GIL_EXIT()
+#endif
+
+#if MICROPY_PY_THREAD && MICROPY_PY_THREAD_MAIN_WAKE
+#include "py/mpstate.h"
+// Wake the main thread if it is waiting for a lock.
+#define MP_THREAD_MAIN_NOTIFY() do { \
+        __sync_synchronize(); \
+        if (MP_STATE_VM(main_thread_waiting)) { \
+            mp_thread_main_wake(); \
+        } \
+} while (0)
+#else
+#define MP_THREAD_MAIN_NOTIFY()
 #endif
 
 #endif // MICROPY_INCLUDED_PY_MPTHREAD_H

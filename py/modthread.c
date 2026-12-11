@@ -59,6 +59,40 @@ static mp_obj_thread_lock_t *mp_obj_new_thread_lock(void) {
     return self;
 }
 
+#if MICROPY_PY_THREAD_MAIN_WAKE
+static bool thread_main_has_pending(void) {
+    return MP_STATE_THREAD(mp_pending_exception) != MP_OBJ_NULL
+           #if MICROPY_ENABLE_SCHEDULER
+           || MP_STATE_VM(sched_state) == MP_SCHED_PENDING
+           #endif
+           #if MICROPY_ENABLE_VM_ABORT
+           || MP_STATE_VM(vm_abort)
+           #endif
+    ;
+}
+
+// The main thread handles pending events while it waits for the lock,
+// because a scheduled callback might be what releases it.
+static int thread_lock_acquire_main(mp_obj_thread_lock_t *self) {
+    for (;;) {
+        MP_STATE_VM(main_thread_waiting) = true;
+        __sync_synchronize();
+        int ret = mp_thread_mutex_lock(&self->mutex, 0);
+        if (ret != 0 || thread_main_has_pending()) {
+            MP_STATE_VM(main_thread_waiting) = false;
+            if (ret != 0) {
+                return ret;
+            }
+            mp_handle_pending(MP_HANDLE_PENDING_CALLBACKS_AND_EXCEPTIONS);
+            continue;
+        }
+        MP_THREAD_GIL_EXIT();
+        mp_thread_main_wait();
+        MP_THREAD_GIL_ENTER();
+    }
+}
+#endif
+
 static mp_obj_t thread_lock_acquire(size_t n_args, const mp_obj_t *args) {
     mp_obj_thread_lock_t *self = MP_OBJ_TO_PTR(args[0]);
     bool wait = true;
@@ -66,9 +100,17 @@ static mp_obj_t thread_lock_acquire(size_t n_args, const mp_obj_t *args) {
         wait = mp_obj_get_int(args[1]);
         // TODO support timeout arg
     }
-    MP_THREAD_GIL_EXIT();
-    int ret = mp_thread_mutex_lock(&self->mutex, wait);
-    MP_THREAD_GIL_ENTER();
+    int ret;
+    #if MICROPY_PY_THREAD_MAIN_WAKE
+    if (wait && mp_thread_is_main_thread()) {
+        ret = thread_lock_acquire_main(self);
+    } else
+    #endif
+    {
+        MP_THREAD_GIL_EXIT();
+        ret = mp_thread_mutex_lock(&self->mutex, wait);
+        MP_THREAD_GIL_ENTER();
+    }
     if (ret == 0) {
         return mp_const_false;
     } else if (ret == 1) {
@@ -89,6 +131,7 @@ static mp_obj_t thread_lock_release(mp_obj_t self_in) {
     MP_THREAD_GIL_EXIT();
     mp_thread_mutex_unlock(&self->mutex);
     MP_THREAD_GIL_ENTER();
+    MP_THREAD_MAIN_NOTIFY();
     return mp_const_none;
 }
 static MP_DEFINE_CONST_FUN_OBJ_1(thread_lock_release_obj, thread_lock_release);
