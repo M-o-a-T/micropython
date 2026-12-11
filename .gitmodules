@@ -53,7 +53,7 @@
 	url = https://github.com/georgerobotics/cyw43-driver.git
 [submodule "lib/micropython-lib"]
 	path = lib/micropython-lib
-	url = https://github.com/micropython/micropython-lib.git
+	url = https://github.com/M-o-a-T/micropython-lib.git
 [submodule "lib/protobuf-c"]
 	path = lib/protobuf-c
 	url = https://github.com/protobuf-c/protobuf-c.git
